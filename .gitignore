@@ -1,5 +1,14 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
+# Rust / OpusMail
+/target
+**/*.rs.bk
+opusmail.db
+opusmail.db-*
+/dist/
+packaging/windows/opusmail.exe
+packaging/windows/OpusMail-Setup-*.exe
+
 # dependencies
 /node_modules
 /.pnp
