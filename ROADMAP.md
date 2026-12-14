@@ -15,6 +15,8 @@ Local-first foundation that feels instant without real cloud credentials in CI.
 - [x] Drafts (create, save, list, send)
 - [x] Mock / in-memory IMAP backend tests (no live credentials)
 - [x] Document build & run
+- [x] Windows Setup installer + Linux install script
+- [x] In-app updater (GitHub Releases → replace binary & restart)
 
 ## Milestone 2 — Real protocol polish
 

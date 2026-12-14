@@ -2,8 +2,9 @@ use anyhow::{Context, Result};
 use egui::{Color32, RichText, ScrollArea, TextEdit, Ui};
 use opusmail_core::compose::{attachment_from_bytes, forward, parse_recipients, reply_to};
 use opusmail_core::{
-    bootstrap_demo, AccountConfig, ComposeRequest, Draft, Folder, FolderRole, MessageDetail,
-    MessageSummary, Session, Store, Thread,
+    apply_update_and_restart, bootstrap_demo, check_for_update, download_update, AccountConfig,
+    ComposeRequest, Draft, Folder, FolderRole, MessageDetail, MessageSummary, Session, Store,
+    Thread, UpdateConfig, UpdateInfo, CURRENT_VERSION,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -51,6 +52,8 @@ pub struct OpusMailApp {
     compose: Option<ComposeState>,
     compose_action: ComposeAction,
     error: Option<String>,
+    pending_update: Option<UpdateInfo>,
+    update_busy: bool,
 }
 
 struct ComposeState {
@@ -111,12 +114,58 @@ impl OpusMailApp {
             compose: None,
             compose_action: ComposeAction::None,
             error: None,
+            pending_update: None,
+            update_busy: false,
         };
         app.reload_accounts();
         if let Some(id) = app.selected_account.clone() {
             app.sync_account(&id);
         }
         Ok(app)
+    }
+
+    fn check_updates(&mut self) {
+        self.update_busy = true;
+        let config = UpdateConfig::default();
+        match check_for_update(&config) {
+            Ok(Some(info)) => {
+                self.status = format!(
+                    "Update available: {} → {}",
+                    info.current_version, info.latest_version
+                );
+                self.pending_update = Some(info);
+            }
+            Ok(None) => {
+                self.pending_update = None;
+                self.status = format!("OpusMail {CURRENT_VERSION} is up to date");
+            }
+            Err(e) => {
+                self.error = Some(format!("Update check failed: {e}"));
+            }
+        }
+        self.update_busy = false;
+    }
+
+    fn install_pending_update(&mut self) {
+        let Some(info) = self.pending_update.clone() else {
+            return;
+        };
+        self.update_busy = true;
+        self.status = format!("Downloading {}…", info.asset_name);
+        match download_update(&info) {
+            Ok(staged) => {
+                self.status = format!("Installing {}…", info.latest_version);
+                if let Err(e) = apply_update_and_restart(&staged) {
+                    self.error = Some(format!("Update apply failed: {e}"));
+                    self.update_busy = false;
+                }
+                // On success the process exits inside apply_update_and_restart.
+            }
+            Err(e) => {
+                self.error = Some(format!("Update download failed: {e}"));
+                self.update_busy = false;
+            }
+        }
     }
 
     fn reload_accounts(&mut self) {
@@ -357,9 +406,49 @@ impl eframe::App for OpusMailApp {
             }
         }
 
+        if let Some(info) = self.pending_update.clone() {
+            let mut open = true;
+            egui::Window::new("Update available")
+                .collapsible(false)
+                .resizable(true)
+                .open(&mut open)
+                .show(ctx, |ui| {
+                    ui.label(format!(
+                        "OpusMail {} → {}",
+                        info.current_version, info.latest_version
+                    ));
+                    ui.label(
+                        RichText::new(
+                            "Downloads the new binary and restarts — no full reinstall needed.",
+                        )
+                        .weak(),
+                    );
+                    if !info.release_notes.is_empty() {
+                        ui.separator();
+                        ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                            ui.monospace(&info.release_notes);
+                        });
+                    }
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add_enabled(!self.update_busy, egui::Button::new("Install & restart"))
+                            .clicked()
+                        {
+                            self.install_pending_update();
+                        }
+                        if ui.button("Later").clicked() {
+                            self.pending_update = None;
+                        }
+                    });
+                });
+            if !open {
+                self.pending_update = None;
+            }
+        }
+
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.heading("OpusMail");
+                ui.heading(format!("OpusMail {CURRENT_VERSION}"));
                 ui.separator();
                 ui.selectable_value(&mut self.tab, MainTab::Mail, "Mail");
                 ui.selectable_value(&mut self.tab, MainTab::Drafts, "Drafts");
@@ -371,6 +460,12 @@ impl eframe::App for OpusMailApp {
                     if let Some(id) = self.selected_account.clone() {
                         self.sync_account(&id);
                     }
+                }
+                if ui
+                    .add_enabled(!self.update_busy, egui::Button::new("Check for updates"))
+                    .clicked()
+                {
+                    self.check_updates();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Search").clicked() {

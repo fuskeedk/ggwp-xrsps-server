@@ -65,6 +65,15 @@ cargo build --release -p opusmail-app
 ./packaging/linux/install.sh
 ```
 
+### In-app updates
+
+OpusMail can update itself without running Setup again:
+
+1. Publish a GitHub Release tagged `opusmail-vX.Y.Z` with assets named `opusmail.exe` and `opusmail-linux-x86_64` (the release workflow does this on tag push).
+2. In the app, click **Check for updates** → **Install & restart**.
+
+The updater downloads the portable binary for your OS, swaps it in place, and relaunches. Optional overrides: `OPUSMAIL_UPDATE_OWNER`, `OPUSMAIL_UPDATE_REPO`, `OPUSMAIL_UPDATE_API`.
+
 ## Run
 
 ```bash
