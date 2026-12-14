@@ -5,6 +5,9 @@
 **/*.rs.bk
 opusmail.db
 opusmail.db-*
+/dist/
+packaging/windows/opusmail.exe
+packaging/windows/OpusMail-Setup-*.exe
 
 # dependencies
 /node_modules

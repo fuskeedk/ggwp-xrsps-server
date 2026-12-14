@@ -29,7 +29,7 @@ crates/
 
 ## Build
 
-Requires a recent Rust toolchain (1.75+ recommended; CI uses stable).
+Requires a recent Rust toolchain (stable; see `rust-toolchain.toml`).
 
 ```bash
 cargo build --release
@@ -41,13 +41,39 @@ Debug build:
 cargo build
 ```
 
+### Installer / distributable packages
+
+Build Linux + Windows binaries and a Windows Setup installer in one step:
+
+```bash
+# Needs mingw-w64 + nsis for the Windows .exe installer
+./packaging/build-installer.sh
+```
+
+Outputs under `dist/`:
+
+| File | Platform |
+|------|----------|
+| `OpusMail-Setup-0.1.0.exe` | Windows installer (Start Menu + Desktop shortcuts, uninstall) |
+| `opusmail.exe` | Portable Windows binary |
+| `opusmail-linux-x86_64` | Portable Linux binary |
+
+Linux user install (copies into `~/.local/bin` + desktop entry):
+
+```bash
+cargo build --release -p opusmail-app
+./packaging/linux/install.sh
+```
+
 ## Run
 
 ```bash
 cargo run -p opusmail-app
 ```
 
-On first launch the app creates a demo account backed by an in-memory mock IMAP mailbox (no credentials required) and opens the local SQLite cache under your platform data directory (`~/.local/share/opusmail` on Linux).
+Or after packaging: `./dist/opusmail-linux-x86_64` / `OpusMail-Setup-0.1.0.exe` on Windows.
+
+On first launch the app creates demo accounts backed by an in-memory mock IMAP mailbox (no credentials required) and opens the local SQLite cache under your platform data directory (`~/.local/share/opusmail` on Linux).
 
 Optional environment variables:
 
